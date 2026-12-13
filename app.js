@@ -598,8 +598,9 @@
     if (!state.session || state.preview) return;
     api("/api/agent-chat/feed?limit=120")
       .then(function (data) {
+        var firstLoad = !state.feed.length;
         state.feed = data.items || [];
-        if (state.tab === "room") renderRoom();
+        if (state.tab === "room") renderRoom(firstLoad);
         else updateRoomStatus();
       })
       .catch(function () { /* 다음 주기에 다시 */ });
@@ -855,6 +856,7 @@
     syncTidyButtons();
 
     var params = new URLSearchParams(window.location.search);
+    if (params.get("tab") === "room") state.tab = "room";
     if (params.has("preview")) {
       enterPreview(params);
       return;

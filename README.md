@@ -59,6 +59,7 @@ Render 의 `ALLOWED_ORIGINS` 에도 같은 주소를 넣으세요.
 | `screenshots/room-single-390.png` | 390px 채팅방 · 1회 질문 모드 |
 | `screenshots/desk-390.png` | 390px 비서실 지시 |
 | `screenshots/room-720.png` | 720px 채팅방 |
+| `screenshots/live-room-390.png` | 390px · 실제 릴레이에 붙여 실데이터로 확인한 화면 |
 | `screenshots/login-390.png` | 로그인 게이트 (값 미설정 안내) |
 
 ## 배포 (GitHub Pages)
