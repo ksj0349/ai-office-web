@@ -544,6 +544,30 @@
 
     updateRoomStatus();
     scrollRoomToBottom(!!forceScroll);
+    ackSeenInRoom(items);
+  }
+
+  var ackInFlight = false;
+
+  // 채팅방에 이미 띄운 답변은 확인 처리해 저장소가 무한히 커지지 않게 한다.
+  function ackSeenInRoom(items) {
+    if (state.preview || !state.session || ackInFlight) return;
+    var ids = [];
+    items.forEach(function (item) {
+      if (item.status === "done" && !item.acked) ids.push(item.id);
+    });
+    if (!ids.length) return;
+    ackInFlight = true;
+    api("/api/muse-chat/ack", { method: "POST", body: { ids: ids } })
+      .then(function () {
+        ids.forEach(function (id) {
+          for (var i = 0; i < state.feed.length; i += 1) {
+            if (state.feed[i].id === id) state.feed[i].acked = true;
+          }
+        });
+      })
+      .catch(function () { /* 다음 주기에 다시 */ })
+      .then(function () { ackInFlight = false; });
   }
 
   function scrollRoomToBottom(force) {

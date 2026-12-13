@@ -51,6 +51,16 @@ Render 의 `ALLOWED_ORIGINS` 에도 같은 주소를 넣으세요.
   - 선택값은 `sessionStorage` 에 저장, 안내 문구·placeholder·버튼 문구가 턴 수에 맞춰 바뀜
 - **정리 / 되돌리기** 는 화면에서만 동작합니다 (서버에 아무것도 쓰지 않음)
 
+## 화면 (샘플 스크린샷)
+
+| 파일 | 내용 |
+| --- | --- |
+| `screenshots/room-390.png` | 390px 채팅방 · 자동 회의 4턴 (중계 배지·3인 색 구분) |
+| `screenshots/room-single-390.png` | 390px 채팅방 · 1회 질문 모드 |
+| `screenshots/desk-390.png` | 390px 비서실 지시 |
+| `screenshots/room-720.png` | 720px 채팅방 |
+| `screenshots/login-390.png` | 로그인 게이트 (값 미설정 안내) |
+
 ## 배포 (GitHub Pages)
 
 1. 이 폴더를 `ai-office-web` 저장소(Public)에 push
