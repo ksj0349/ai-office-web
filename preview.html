@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>AI 비서실 · 화면 미리보기</title>
+<style>
+  :root { color-scheme: light; }
+  body { margin: 0; padding: 20px; background: #eceae5; color: #141414;
+    font-family: "Apple SD Gothic Neo", "Pretendard", "Malgun Gothic", system-ui, sans-serif; }
+  h1 { font-size: 16px; margin: 0 0 4px; }
+  p { margin: 0 0 18px; font-size: 13px; color: #5c5c5c; }
+  .frames { display: flex; gap: 24px; align-items: flex-start; flex-wrap: wrap; }
+  figure { margin: 0; }
+  figcaption { font-size: 12px; font-weight: 700; color: #5c5c5c; margin-bottom: 6px; }
+  iframe { border: 1px solid #c9c7c1; border-radius: 18px; background: #f6f5f2; box-shadow: 0 8px 24px rgba(0,0,0,0.08); }
+  .phone { width: 390px; height: 844px; }
+  .wide { width: 720px; height: 844px; }
+</style>
+</head>
+<body>
+  <h1>AI 비서실 · 화면 미리보기 (샘플 데이터)</h1>
+  <p>로그인 없이 레이아웃만 확인하는 페이지입니다. 실제 대시보드는 index.html 입니다.</p>
+  <div class="frames">
+    <figure>
+      <figcaption>390px · 채팅방 (자동 회의 4턴)</figcaption>
+      <iframe class="phone" src="index.html?preview=1&tab=room&mode=meeting&turns=4" title="390px 채팅방 미리보기"></iframe>
+    </figure>
+    <figure>
+      <figcaption>390px · 비서실 지시</figcaption>
+      <iframe class="phone" src="index.html?preview=1&tab=desk" title="390px 비서실 지시 미리보기"></iframe>
+    </figure>
+    <figure>
+      <figcaption>720px · 채팅방</figcaption>
+      <iframe class="wide" src="index.html?preview=1&tab=room&mode=meeting&turns=6" title="720px 채팅방 미리보기"></iframe>
+    </figure>
+  </div>
+</body>
+</html>
