@@ -57,7 +57,7 @@
 
         <label class="field">
           <span class="field-label">질문</span>
-          <textarea id="desk-input" rows="3" maxlength="4000"
+          <textarea id="desk-input" rows="3" maxlength="50000"
             placeholder="예) 12월 18일 양양 가족 여행 준비물 체크리스트를 20개월 아기 기준으로 정리해 줘."></textarea>
         </label>
 
@@ -118,9 +118,15 @@
 
           <label class="field">
             <span class="field-label">주제 또는 첫 지시</span>
-            <textarea id="new-room-input" rows="3" maxlength="4000"
+            <textarea id="new-room-input" rows="3" maxlength="50000"
               placeholder="예) 양양 가족 여행 1일차 저녁 식당 결정 회의를 4턴으로 진행해 줘."></textarea>
           </label>
+
+          <div class="attach-row">
+            <input type="file" id="new-room-file" class="hidden" accept=".txt,.md,.csv,.json,.pdf" />
+            <button type="button" class="ghost-button btn-sm" id="btn-new-attach">📎 문서 첨부 (.txt·.md·.csv·.pdf)</button>
+            <div id="new-attach-chip" class="attach-chip hidden"></div>
+          </div>
 
           <div class="form-actions">
             <span class="hint" id="new-room-hint">새 주제로 독립된 대화방을 시작합니다.</span>
@@ -176,8 +182,12 @@
             <button type="button" class="pill" data-turns="8" aria-pressed="false">8턴</button>
           </div>
 
+          <div id="room-attach-chip" class="attach-chip hidden"></div>
+
           <form id="room-form" class="composer-box">
-            <textarea id="room-input" rows="2" maxlength="4000"
+            <input type="file" id="room-file" class="hidden" accept=".txt,.md,.csv,.json,.pdf" />
+            <button type="button" class="ghost-button btn-attach" id="btn-room-attach" title="문서 첨부 (.txt, .md, .csv, .pdf)">📎</button>
+            <textarea id="room-input" rows="2" maxlength="50000"
               placeholder="이 주제 방에 질문합니다. Enter로 보내고, Shift+Enter는 줄바꿈."></textarea>
             <button type="submit" class="primary-button" id="room-send">보내기</button>
           </form>

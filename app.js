@@ -38,6 +38,8 @@
     newRoomMode: "meeting",
     newRoomTurns: 4,
     newRoomTarget: "muse",
+    newRoomAttachment: null,
+    roomAttachment: null,
     feed: [],
     mode: "single",
     turns: 4,
@@ -697,10 +699,82 @@
       : (state.newRoomTarget === "muse" ? "메타 뮤즈" : "피클AI") + "에게 새 방에서 질문합니다.";
   }
 
+  function renderAttachmentChip(chipEl, att, onRemove) {
+    if (!chipEl) return;
+    chipEl.textContent = "";
+    if (!att) {
+      chipEl.classList.add("hidden");
+      return;
+    }
+    chipEl.classList.remove("hidden");
+    var label = document.createElement("span");
+    label.textContent = "📄 " + att.filename + " (" + att.chars.toLocaleString() + "자" + (att.truncated ? ", 일부 생략" : "") + ")";
+    var btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "attach-remove";
+    btn.textContent = "×";
+    btn.title = "첨부 해제";
+    btn.addEventListener("click", onRemove);
+    chipEl.appendChild(label);
+    chipEl.appendChild(btn);
+  }
+
+  function handleFilePick(file, which) {
+    if (!file) return;
+    if (file.size > 5 * 1024 * 1024) {
+      toast("파일 크기는 5MB 이하만 첨부할 수 있습니다.");
+      return;
+    }
+    var reader = new FileReader();
+    reader.onload = function () {
+      var dataUrl = String(reader.result || "");
+      var idx = dataUrl.indexOf(",");
+      var b64 = idx >= 0 ? dataUrl.slice(idx + 1) : dataUrl;
+      toast("문서 읽는 중…");
+      api("/api/muse-chat/extract-text", {
+        method: "POST",
+        body: { filename: file.name, content_base64: b64 },
+      })
+        .then(function (res) {
+          var att = { filename: res.filename, text: res.text, chars: res.chars, truncated: !!res.truncated };
+          if (which === "new") {
+            state.newRoomAttachment = att;
+            renderAttachmentChip($("new-attach-chip"), att, function () {
+              state.newRoomAttachment = null;
+              $("new-room-file").value = "";
+              renderAttachmentChip($("new-attach-chip"), null);
+            });
+          } else {
+            state.roomAttachment = att;
+            renderAttachmentChip($("room-attach-chip"), att, function () {
+              state.roomAttachment = null;
+              $("room-file").value = "";
+              renderAttachmentChip($("room-attach-chip"), null);
+            });
+          }
+          toast("문서 첨부 완료 (" + res.chars.toLocaleString() + "자)");
+        })
+        .catch(function (err) {
+          toast("문서 읽기 실패: " + ((err && err.message) || "지원하지 않는 형식"));
+        });
+    };
+    reader.readAsDataURL(file);
+  }
+
+  function composeWithAttachment(text, att) {
+    if (!att || !att.text) return text;
+    var header = "\n\n[첨부문서: " + att.filename + "]\n";
+    var roomForDoc = Math.max(0, 50000 - text.length - header.length);
+    var docText = att.text.length > roomForDoc ? att.text.slice(0, roomForDoc) : att.text;
+    return text + header + docText;
+  }
+
   function createNewRoom() {
     var input = $("new-room-input");
-    var text = (input.value || "").trim();
-    if (!text || state.busyRoom) return;
+    var rawText = (input.value || "").trim();
+    if (!rawText && !state.newRoomAttachment) return;
+    if (state.busyRoom) return;
+    var text = composeWithAttachment(rawText || "첨부한 문서를 확인해 주세요.", state.newRoomAttachment);
     var isMeet = state.newRoomMode === "meeting";
     var newId = isMeet ? null : ("chat_" + Math.random().toString(36).slice(2, 10));
     state.busyRoom = true;
@@ -713,11 +787,14 @@
         target: isMeet ? "muse" : state.newRoomTarget,
         meeting_turns: isMeet ? state.newRoomTurns : 1,
         meeting_id: newId,
-        topic: text.slice(0, 42).replace(/\s+/g, " "),
+        topic: (rawText || (state.newRoomAttachment && state.newRoomAttachment.filename) || "새 문서").slice(0, 42).replace(/\s+/g, " "),
       },
     })
       .then(function (data) {
         input.value = "";
+        state.newRoomAttachment = null;
+        if ($("new-room-file")) $("new-room-file").value = "";
+        renderAttachmentChip($("new-attach-chip"), null);
         closeNewRoomCard();
         var createdId = (data.meeting && data.meeting.id) || data.meeting_id || (data.item && data.item.meeting_id) || "general";
         openRoom(createdId);
@@ -845,8 +922,10 @@
   function sendRoom(event) {
     if (event) event.preventDefault();
     var input = $("room-input");
-    var text = (input.value || "").trim();
-    if (!text || state.busyRoom) return;
+    var rawText = (input.value || "").trim();
+    if (!rawText && !state.roomAttachment) return;
+    if (state.busyRoom) return;
+    var text = composeWithAttachment(rawText || "첨부한 문서를 확인해 주세요.", state.roomAttachment);
     var isMeeting = state.mode === "meeting";
     var roomObj = (state.rooms || []).find(function (r) { return r.id === state.activeRoomId; });
     var roomTopic = roomObj ? roomObj.topic : null;
@@ -866,6 +945,9 @@
     })
       .then(function (data) {
         input.value = "";
+        state.roomAttachment = null;
+        if ($("room-file")) $("room-file").value = "";
+        renderAttachmentChip($("room-attach-chip"), null);
         if (data.item) {
           state.feed.push(data.item);
           renderRoom(true);
@@ -1092,6 +1174,10 @@
 
     $("btn-open-new-room").addEventListener("click", openNewRoomCard);
     $("btn-close-new-room").addEventListener("click", closeNewRoomCard);
+    $("btn-new-attach").addEventListener("click", function () { $("new-room-file").click(); });
+    $("new-room-file").addEventListener("change", function (e) { handleFilePick(e.target.files[0], "new"); });
+    $("btn-room-attach").addEventListener("click", function () { $("room-file").click(); });
+    $("room-file").addEventListener("change", function (e) { handleFilePick(e.target.files[0], "room"); });
     $("btn-back-to-rooms").addEventListener("click", closeRoom);
     $("btn-create-room").addEventListener("click", createNewRoom);
     $("new-mode-meeting").addEventListener("click", function () {
