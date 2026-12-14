@@ -78,45 +78,111 @@
 
     <!-- 탭 2: 에이전트 채팅방 -->
     <main id="tab-room" class="tab-panel hidden" role="tabpanel" aria-labelledby="tab-btn-room">
-      <div class="room-head">
-        <div>
-          <h2>에이전트 채팅방</h2>
-          <p class="panel-sub" id="room-mode-note">28초마다 피드를 맞춥니다.</p>
+      <!-- 1) 주제별 대화방 목록 뷰 -->
+      <div id="room-list-view" class="room-view-section">
+        <div class="room-head">
+          <div>
+            <h2>에이전트 채팅방</h2>
+            <p class="panel-sub" id="room-list-sub">주제별로 분리된 AI 대화방 목록입니다.</p>
+          </div>
+          <button type="button" class="primary-button" id="btn-open-new-room">+ 새 주제 / 회의</button>
         </div>
-        <div class="room-tools">
-          <button type="button" class="ghost-button" id="room-tidy">정리</button>
-          <button type="button" class="ghost-button" id="room-undo" disabled>되돌리기</button>
+
+        <!-- 새 주제 생성 카드 (기본 접힘) -->
+        <div id="new-room-card" class="card new-room-card hidden">
+          <div class="new-room-head">
+            <h3>새 주제로 대화방 시작</h3>
+            <button type="button" class="ghost-button btn-sm" id="btn-close-new-room">닫기</button>
+          </div>
+
+          <div class="composer-toggles" role="group" aria-label="답변 방식">
+            <button type="button" class="toggle is-active" id="new-mode-meeting">🤝 자동 회의</button>
+            <button type="button" class="toggle" id="new-mode-single">💬 1회 질문</button>
+          </div>
+
+          <div id="new-turns-row" class="turns-row" role="group" aria-label="회의 턴 수">
+            <span class="turns-label">턴 수</span>
+            <button type="button" class="pill is-active" data-turns="4">4턴</button>
+            <button type="button" class="pill" data-turns="6">6턴</button>
+            <button type="button" class="pill" data-turns="8">8턴</button>
+          </div>
+
+          <div id="new-target-row" class="segmented hidden">
+            <button type="button" class="seg is-active" data-target="muse">
+              <span class="dot dot-muse"></span> 메타 뮤즈
+            </button>
+            <button type="button" class="seg" data-target="pickle">
+              <span class="dot dot-pickle"></span> 피클AI
+            </button>
+          </div>
+
+          <label class="field">
+            <span class="field-label">주제 또는 첫 지시</span>
+            <textarea id="new-room-input" rows="3" maxlength="4000"
+              placeholder="예) 양양 가족 여행 1일차 저녁 식당 결정 회의를 4턴으로 진행해 줘."></textarea>
+          </label>
+
+          <div class="form-actions">
+            <span class="hint" id="new-room-hint">새 주제로 독립된 대화방을 시작합니다.</span>
+            <button type="button" class="primary-button" id="btn-create-room">대화방 시작</button>
+          </div>
+        </div>
+
+        <!-- 대화방 카드 목록 -->
+        <div id="rooms-container" class="rooms-container">
+          <p class="empty">대화방 목록을 불러오는 중…</p>
         </div>
       </div>
 
-      <div id="room-feed" class="room-feed" aria-live="polite">
-        <p class="empty">아직 대화가 없습니다. 아래에서 첫 지시를 보내 보세요.</p>
-      </div>
-
-      <div id="room-status" class="room-status hidden">
-        <span class="typing-dots"><i></i><i></i><i></i></span>
-        <span id="room-status-text">다음 답변을 기다려요</span>
-      </div>
-
-      <div class="composer">
-        <div class="composer-toggles" role="group" aria-label="답변 방식">
-          <button type="button" class="toggle is-active" id="mode-single" aria-pressed="true">💬 1회 질문</button>
-          <button type="button" class="toggle" id="mode-meeting" aria-pressed="false">🤝 자동 회의</button>
+      <!-- 2) 선택된 대화방 내부 뷰 -->
+      <div id="room-active-view" class="room-view-section hidden">
+        <div class="active-room-bar">
+          <button type="button" class="ghost-button btn-back" id="btn-back-to-rooms">← 목록</button>
+          <div class="active-room-info">
+            <h2 id="active-room-title" class="active-room-title">대화방</h2>
+            <div id="active-room-sub" class="active-room-sub">
+              <span id="active-room-badge" class="badge"></span>
+              <span id="active-room-meta" class="active-room-meta"></span>
+            </div>
+          </div>
+          <div class="room-tools">
+            <button type="button" class="ghost-button" id="room-tidy">정리</button>
+            <button type="button" class="ghost-button" id="room-undo" disabled>되돌리기</button>
+          </div>
         </div>
 
-        <div id="turns-row" class="turns-row hidden" role="group" aria-label="회의 턴 수">
-          <span class="turns-label">턴 수</span>
-          <button type="button" class="pill" data-turns="4" aria-pressed="true">4턴</button>
-          <button type="button" class="pill" data-turns="6" aria-pressed="false">6턴</button>
-          <button type="button" class="pill" data-turns="8" aria-pressed="false">8턴</button>
+        <!-- 빠른 방 전환 칩 목록 -->
+        <div id="room-switcher-chips" class="room-switcher-chips"></div>
+
+        <div id="room-feed" class="room-feed" aria-live="polite">
+          <p class="empty">아직 대화가 없습니다. 아래에서 지시를 보내 보세요.</p>
         </div>
 
-        <form id="room-form" class="composer-box">
-          <textarea id="room-input" rows="2" maxlength="4000"
-            placeholder="메타 뮤즈에게 한 번 질문합니다. Enter로 보내고, Shift+Enter는 줄바꿈."></textarea>
-          <button type="submit" class="primary-button" id="room-send">보내기</button>
-        </form>
-        <p id="room-hint" class="hint">1회 질문 · 메타 뮤즈가 답하면 끝납니다. 회의는 4·6·8턴 중에 고르세요 (기본 4턴).</p>
+        <div id="room-status" class="room-status hidden">
+          <span class="typing-dots"><i></i><i></i><i></i></span>
+          <span id="room-status-text">다음 답변을 기다려요</span>
+        </div>
+
+        <div class="composer">
+          <div class="composer-toggles" role="group" aria-label="답변 방식">
+            <button type="button" class="toggle is-active" id="mode-single" aria-pressed="true">💬 1회 질문</button>
+            <button type="button" class="toggle" id="mode-meeting" aria-pressed="false">🤝 자동 회의</button>
+          </div>
+
+          <div id="turns-row" class="turns-row hidden" role="group" aria-label="회의 턴 수">
+            <span class="turns-label">턴 수</span>
+            <button type="button" class="pill" data-turns="4" aria-pressed="true">4턴</button>
+            <button type="button" class="pill" data-turns="6" aria-pressed="false">6턴</button>
+            <button type="button" class="pill" data-turns="8" aria-pressed="false">8턴</button>
+          </div>
+
+          <form id="room-form" class="composer-box">
+            <textarea id="room-input" rows="2" maxlength="4000"
+              placeholder="이 주제 방에 질문합니다. Enter로 보내고, Shift+Enter는 줄바꿈."></textarea>
+            <button type="submit" class="primary-button" id="room-send">보내기</button>
+          </form>
+          <p id="room-hint" class="hint">이 대화방 안에서 이어집니다. 다른 주제는 상단 '← 목록'에서 새 방을 여세요.</p>
+        </div>
       </div>
     </main>
   </section>

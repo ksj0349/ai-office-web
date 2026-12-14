@@ -13,6 +13,7 @@
     tab: "aiOffice.tab",
     mode: "aiOffice.roomMode",
     turns: "aiOffice.meetingTurns",
+    activeRoom: "aiOffice.activeRoom",
   };
   var POLL = { desk: 25000, room: 28000 };
   var ALLOWED_TURNS = [4, 6, 8];
@@ -32,6 +33,11 @@
     tab: "desk",
     deskTarget: "muse",
     deskItems: [],
+    rooms: [],
+    activeRoomId: null,
+    newRoomMode: "meeting",
+    newRoomTurns: 4,
+    newRoomTarget: "muse",
     feed: [],
     mode: "single",
     turns: 4,
@@ -507,6 +513,224 @@
     return blocks;
   }
 
+  function renderRoomView() {
+    var listView = $("room-list-view");
+    var activeView = $("room-active-view");
+    if (!listView || !activeView) return;
+    if (!state.activeRoomId) {
+      listView.classList.remove("hidden");
+      activeView.classList.add("hidden");
+      renderRoomList();
+    } else {
+      listView.classList.add("hidden");
+      activeView.classList.remove("hidden");
+      renderActiveRoomHeader();
+      renderRoom(true);
+    }
+  }
+
+  function roomBadgeInfo(room) {
+    if (room.has_pending) {
+      var who = room.pending_source === "pickle" ? "피클AI" : "메타 뮤즈";
+      return { cls: "badge-pending", text: "⏳ " + who + " 답변 대기" };
+    }
+    if (room.is_meeting) {
+      if (room.status === "ended") {
+        return { cls: "badge-meeting-done", text: "🤝 회의 완료 (" + room.max_turns + "턴)" };
+      }
+      return { cls: "badge-meeting-active", text: "🤝 회의 중 (" + (room.turn_index || 1) + "/" + room.max_turns + ")" };
+    }
+    return { cls: "badge-chat", text: "💬 1회 질문" };
+  }
+
+  function renderRoomList() {
+    var container = $("rooms-container");
+    if (!container) return;
+    container.textContent = "";
+    var rooms = state.rooms || [];
+    if (!rooms.length) {
+      var empty = document.createElement("p");
+      empty.className = "empty";
+      empty.textContent = "아직 대화방이 없습니다. 위 '+ 새 주제 / 회의' 버튼을 눌러 시작해 보세요.";
+      container.appendChild(empty);
+      return;
+    }
+
+    rooms.forEach(function (room) {
+      var card = document.createElement("div");
+      card.className = "room-card";
+      card.addEventListener("click", function () { openRoom(room.id); });
+
+      var head = document.createElement("div");
+      head.className = "room-card-head";
+
+      var title = document.createElement("div");
+      title.className = "room-card-topic";
+      title.textContent = room.topic || "제목 없는 방";
+
+      var bInfo = roomBadgeInfo(room);
+      var badge = document.createElement("span");
+      badge.className = "badge " + bInfo.cls;
+      badge.textContent = bInfo.text;
+
+      head.appendChild(title);
+      head.appendChild(badge);
+      card.appendChild(head);
+
+      var snip = document.createElement("p");
+      snip.className = "room-card-snippet";
+      snip.textContent = room.snippet || "대화 내용이 없습니다.";
+      card.appendChild(snip);
+
+      var foot = document.createElement("div");
+      foot.className = "room-card-foot";
+
+      var spkName = room.last_speaker === "pickle" ? "피클AI" : (room.last_speaker === "user" ? "나" : "메타 뮤즈");
+      var left = document.createElement("span");
+      var spkSpan = document.createElement("span");
+      spkSpan.className = "room-card-speaker";
+      spkSpan.textContent = spkName;
+      left.appendChild(spkSpan);
+      left.appendChild(document.createTextNode(" · 메시지 " + (room.item_count || 1) + "건"));
+
+      var right = document.createElement("span");
+      right.textContent = timeLabel(room.last_activity_at);
+
+      foot.appendChild(left);
+      foot.appendChild(right);
+      card.appendChild(foot);
+
+      container.appendChild(card);
+    });
+  }
+
+  function renderActiveRoomHeader() {
+    var room = (state.rooms || []).find(function (r) { return r.id === state.activeRoomId; });
+    var titleEl = $("active-room-title");
+    var badgeEl = $("active-room-badge");
+    var metaEl = $("active-room-meta");
+    if (room) {
+      titleEl.textContent = room.topic || "대화방";
+      var bInfo = roomBadgeInfo(room);
+      badgeEl.className = "badge " + bInfo.cls;
+      badgeEl.textContent = bInfo.text;
+      metaEl.textContent = "메시지 " + (room.item_count || 0) + "건";
+    } else {
+      titleEl.textContent = state.activeRoomId === "general" ? "자유 대화 (기본 방)" : "대화방";
+      badgeEl.className = "badge badge-chat";
+      badgeEl.textContent = "대화 중";
+      metaEl.textContent = "";
+    }
+
+    var switcher = $("room-switcher-chips");
+    if (switcher) {
+      switcher.textContent = "";
+      (state.rooms || []).slice(0, 8).forEach(function (r) {
+        var chip = document.createElement("button");
+        chip.type = "button";
+        chip.className = "room-chip" + (r.id === state.activeRoomId ? " is-active" : "");
+        chip.textContent = (r.has_pending ? "⏳ " : "") + (r.topic || "방");
+        chip.addEventListener("click", function () { openRoom(r.id); });
+        switcher.appendChild(chip);
+      });
+      var addChip = document.createElement("button");
+      addChip.type = "button";
+      addChip.className = "room-chip chip-add";
+      addChip.textContent = "+ 새 주제";
+      addChip.addEventListener("click", function () {
+        closeRoom();
+        openNewRoomCard();
+      });
+      switcher.appendChild(addChip);
+    }
+  }
+
+  function openRoom(roomId) {
+    state.activeRoomId = roomId;
+    storageSet(KEY.activeRoom, roomId);
+    state.compact = false;
+    state.feed = [];
+    syncTidyButtons();
+    renderRoomView();
+    refreshRoom();
+  }
+
+  function closeRoom() {
+    state.activeRoomId = null;
+    storageRemove(KEY.activeRoom);
+    renderRoomView();
+    refreshRoom();
+  }
+
+  function openNewRoomCard() {
+    var card = $("new-room-card");
+    if (!card) return;
+    card.classList.remove("hidden");
+    var input = $("new-room-input");
+    if (input) input.focus();
+  }
+
+  function closeNewRoomCard() {
+    var card = $("new-room-card");
+    if (card) card.classList.add("hidden");
+  }
+
+  function applyNewRoomModeUI() {
+    var isMeet = state.newRoomMode === "meeting";
+    $("new-mode-meeting").classList.toggle("is-active", isMeet);
+    $("new-mode-single").classList.toggle("is-active", !isMeet);
+    $("new-turns-row").classList.toggle("hidden", !isMeet);
+    $("new-target-row").classList.toggle("hidden", isMeet);
+
+    var turnBtns = $("new-turns-row").querySelectorAll(".pill");
+    turnBtns.forEach(function (btn) {
+      btn.classList.toggle("is-active", Number(btn.dataset.turns) === state.newRoomTurns);
+    });
+
+    var targetBtns = $("new-target-row").querySelectorAll(".seg");
+    targetBtns.forEach(function (btn) {
+      btn.classList.toggle("is-active", btn.dataset.target === state.newRoomTarget);
+    });
+
+    $("new-room-hint").textContent = isMeet
+      ? "뮤즈와 피클AI가 번갈아 " + state.newRoomTurns + "턴 회의를 진행합니다."
+      : (state.newRoomTarget === "muse" ? "메타 뮤즈" : "피클AI") + "에게 새 방에서 질문합니다.";
+  }
+
+  function createNewRoom() {
+    var input = $("new-room-input");
+    var text = (input.value || "").trim();
+    if (!text || state.busyRoom) return;
+    var isMeet = state.newRoomMode === "meeting";
+    var newId = isMeet ? null : ("chat_" + Math.random().toString(36).slice(2, 10));
+    state.busyRoom = true;
+    $("btn-create-room").disabled = true;
+
+    api("/api/muse-chat/send", {
+      method: "POST",
+      body: {
+        message: text,
+        target: isMeet ? "muse" : state.newRoomTarget,
+        meeting_turns: isMeet ? state.newRoomTurns : 1,
+        meeting_id: newId,
+        topic: text.slice(0, 42).replace(/\s+/g, " "),
+      },
+    })
+      .then(function (data) {
+        input.value = "";
+        closeNewRoomCard();
+        var createdId = (data.meeting && data.meeting.id) || data.meeting_id || (data.item && data.item.meeting_id) || "general";
+        openRoom(createdId);
+      })
+      .catch(function (err) {
+        if (err && err.code !== "unauthorized") toast("방을 열지 못했습니다: " + (err.message || err.code));
+      })
+      .then(function () {
+        state.busyRoom = false;
+        $("btn-create-room").disabled = false;
+      });
+  }
+
   function renderRoom(forceScroll) {
     var feed = $("room-feed");
     feed.textContent = "";
@@ -596,11 +820,23 @@
 
   function refreshRoom() {
     if (!state.session || state.preview) return;
-    api("/api/agent-chat/feed?limit=120")
+    api("/api/agent-chat/rooms?limit=50")
+      .then(function (data) {
+        state.rooms = data.rooms || [];
+        if (state.tab === "room") {
+          if (!state.activeRoomId) renderRoomList();
+          else renderActiveRoomHeader();
+        }
+      })
+      .catch(function () { /* 무시 */ });
+
+    if (!state.activeRoomId) return;
+    var url = "/api/agent-chat/feed?limit=120&meeting_id=" + encodeURIComponent(state.activeRoomId);
+    api(url)
       .then(function (data) {
         var firstLoad = !state.feed.length;
         state.feed = data.items || [];
-        if (state.tab === "room") renderRoom(firstLoad);
+        if (state.tab === "room" && state.activeRoomId) renderRoom(firstLoad);
         else updateRoomStatus();
       })
       .catch(function () { /* 다음 주기에 다시 */ });
@@ -612,6 +848,10 @@
     var text = (input.value || "").trim();
     if (!text || state.busyRoom) return;
     var isMeeting = state.mode === "meeting";
+    var roomObj = (state.rooms || []).find(function (r) { return r.id === state.activeRoomId; });
+    var roomTopic = roomObj ? roomObj.topic : null;
+    var targetRoomId = state.activeRoomId === "general" ? null : state.activeRoomId;
+
     state.busyRoom = true;
     $("room-send").disabled = true;
     api("/api/muse-chat/send", {
@@ -620,6 +860,8 @@
         message: text,
         target: "muse",
         meeting_turns: isMeeting ? state.turns : 1,
+        meeting_id: targetRoomId,
+        topic: roomTopic,
       },
     })
       .then(function (data) {
@@ -775,6 +1017,24 @@
     state.session = null;
     state.feed = sampleFeed();
     state.deskItems = sampleDesk();
+    state.rooms = [
+      {
+        id: "sample-meeting",
+        topic: "양양 가족 여행 1일차 저녁 식당 결정",
+        is_meeting: true,
+        max_turns: 4,
+        turn_index: 3,
+        turns_left: 1,
+        status: "pending",
+        has_pending: true,
+        pending_source: "agent-room",
+        item_count: 3,
+        last_activity_at: new Date().toISOString(),
+        last_speaker: "pickle",
+        snippet: "해변밥집(아기의자·온돌) 우선 추천, 18시 이전 도착 권장",
+      },
+    ];
+    state.activeRoomId = params.get("room") || null;
     if (params.get("tab") === "room") state.tab = "room";
     if (params.get("turns")) setTurns(Number(params.get("turns")));
     if (params.get("mode") === "meeting") state.mode = "meeting";
@@ -830,6 +1090,31 @@
     $("room-tidy").addEventListener("click", tidyRoom);
     $("room-undo").addEventListener("click", undoRoom);
 
+    $("btn-open-new-room").addEventListener("click", openNewRoomCard);
+    $("btn-close-new-room").addEventListener("click", closeNewRoomCard);
+    $("btn-back-to-rooms").addEventListener("click", closeRoom);
+    $("btn-create-room").addEventListener("click", createNewRoom);
+    $("new-mode-meeting").addEventListener("click", function () {
+      state.newRoomMode = "meeting";
+      applyNewRoomModeUI();
+    });
+    $("new-mode-single").addEventListener("click", function () {
+      state.newRoomMode = "single";
+      applyNewRoomModeUI();
+    });
+    $("new-turns-row").addEventListener("click", function (event) {
+      var pill = event.target.closest(".pill");
+      if (!pill) return;
+      state.newRoomTurns = Number(pill.dataset.turns) || 4;
+      applyNewRoomModeUI();
+    });
+    $("new-target-row").addEventListener("click", function (event) {
+      var seg = event.target.closest(".seg");
+      if (!seg || !seg.dataset.target) return;
+      state.newRoomTarget = seg.dataset.target;
+      applyNewRoomModeUI();
+    });
+
     $("logout-button").addEventListener("click", function () {
       clearSession();
       showLogin("");
@@ -849,11 +1134,15 @@
     state.mode = savedMode === "meeting" ? "meeting" : "single";
     var savedTurns = Number(storageGet(KEY.turns));
     state.turns = ALLOWED_TURNS.indexOf(savedTurns) === -1 ? 4 : savedTurns;
+    var savedRoom = storageGet(KEY.activeRoom);
+    state.activeRoomId = savedRoom || null;
 
     wireEvents();
     deskTargetUI();
     applyModeUI();
+    applyNewRoomModeUI();
     syncTidyButtons();
+    renderRoomView();
 
     var params = new URLSearchParams(window.location.search);
     if (params.get("tab") === "room") state.tab = "room";
